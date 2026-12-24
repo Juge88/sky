@@ -1,0 +1,19 @@
+#!/bin/bash
+# Arduino expects Arduino's Exuberant ctags; Universal ctags ignores gcc's "# N file" line markers and
+# names the return type differently, so fix both in its output.
+f="${@: -1}"
+/usr/bin/ctags --pattern-length-limit=0 "$@" | python3 -c '
+import sys,re
+src=open(sys.argv[1]).read().split("\n"); real={}; cur=None; fn=None
+for i,l in enumerate(src,1):
+    m=re.match(r"^#(?:line)? (\d+) \"([^\"]*)\"",l)
+    if m: cur=int(m.group(1)); fn=m.group(2); continue
+    if cur is not None: real[i]=(cur,fn); cur+=1
+for l in sys.stdin:
+    l=re.sub(r"\ttyperef:[a-z]+:([^\t\n]*)",r"\treturntype:\1",l)
+    m=re.search(r"\tline:(\d+)",l)
+    if m and int(m.group(1)) in real:
+        n,fn=real[int(m.group(1))]; l=l.replace(m.group(0),"\tline:%d"%n,1)
+        p=l.split("\t"); p[1]=fn; l="\t".join(p)
+    sys.stdout.write(l)
+' "$f"
