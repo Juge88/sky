@@ -183,6 +183,16 @@ label.cb input[type=checkbox]:checked::after{transform:translateX(24px)}
 .count{font:400 34px/1.1 var(--f-disp);letter-spacing:.02em;margin:6px 0}
 .wide{display:block;width:100%;max-width:100%;aspect-ratio:2;border-radius:22px;border:1px solid var(--line2);background:radial-gradient(circle at 50% 50%,#0a1226,var(--sky));margin-top:12px}
 .arm{display:block;width:100%;max-width:100%;aspect-ratio:1.1;border-radius:26px;border:1px solid var(--line2);background:radial-gradient(circle at 50% 35%,#0a1226,var(--sky) 75%);touch-action:pan-y}
+.armwrap{position:relative}
+.fs{position:absolute;right:8px;bottom:8px;width:48px;height:48px;min-height:0;padding:0;border-radius:24px;display:grid;place-items:center;background:var(--solid)}
+.fs svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.fs .x,.full .fs .o{display:none}.full .fs .x{display:block}
+.full{position:fixed;inset:0;z-index:20;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--bg)}
+.full .dome,.full .arm{height:100%;aspect-ratio:auto;border:0;border-radius:0}
+.full .fs{top:calc(12px + env(safe-area-inset-top,0px));right:14px;bottom:auto;width:56px;height:56px;border-radius:28px}
+body.big{overflow:hidden}body.big .toast{z-index:22}
+body.domeW .zoom{position:fixed;z-index:21;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:480px;margin:0 auto;padding:8px;border-radius:36px;background:var(--solid);border:1px solid var(--line2)}
+.arm{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dome{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ring{display:block;width:150px;height:150px;flex:none}
 .ledrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .legend{display:grid;gap:8px;margin-top:14px;font-size:15px;color:var(--ink2)}
@@ -315,7 +325,7 @@ input,textarea{caret-color:var(--red2)}
   </div>
   <div class="quick" id="quick"></div>
   <details class="tgtc" id="tgtCard"><summary class="strip" id="tgt"></summary><div class="tabout" id="tgtAbout"></div></details>
-  <div class="domewrap"><canvas class="domebase" id="domeBase" aria-hidden="true"></canvas><canvas class="dome" id="dome" aria-label="Map of the sky above you. Tap anything to point at it."></canvas></div>
+  <div class="domewrap" id="domeW"><canvas class="domebase" id="domeBase" aria-hidden="true"></canvas><canvas class="dome" id="dome" aria-label="Map of the sky above you. Tap anything to point at it."></canvas><button class="fs" type="button" aria-label="Full screen"><svg class="o" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <div class="zoom"><button id="zout" aria-label="Zoom out">&minus;</button><div id="dz"></div><button id="zin" aria-label="Zoom in">+</button></div>
   <div class="toggles" id="layers"></div>
   <div class="card">
@@ -346,8 +356,8 @@ input,textarea{caret-color:var(--red2)}
 <section class="tab" id="t-ptr">
   <div class="hero" id="ptrHero"></div>
   <div class="quick" id="quick2" aria-label="Choose what the arm points at"></div>
-  <canvas class="arm" id="arm" aria-label="Picture of the pointer and where its arm is aimed"></canvas>
-  <div class="small" id="armNote" style="margin:8px 0" aria-live="polite">Drag the picture sideways to turn it.</div>
+  <div class="armwrap" id="armW"><canvas class="arm" id="arm" aria-label="Picture of the pointer and where its arm is aimed"></canvas><button class="fs" type="button" aria-label="Full screen"><svg class="o" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="small" id="armNote" style="margin:8px 0" aria-live="polite">Drag to turn it, pinch to zoom.</div>
   <div class="card">
     <div class="ledrow">
       <canvas class="ring" id="ring" width="300" height="300" aria-label="The light ring"></canvas>
@@ -1326,7 +1336,7 @@ function renderWx(){
 $('#wx').addEventListener('click',e=>{if(e.target.closest('#wxRetry')){WX=null;renderWx();loadWx().then(()=>renderWx())}});
 
 /* ---------- sky dome ---------- */
-const cv=$('#dome'),cx=cv.getContext('2d'),base=$('#domeBase'),bx=base.getContext('2d');let W=0,H=0,R0=0,dpr=1;const V={z:1,px:0,py:0};
+const cv=$('#dome'),cx=cv.getContext('2d'),base=$('#domeBase'),bx=base.getContext('2d');let W=0,H=0,R0=0,dpr=1;const V={z:1,px:0,py:0,rot:0};let BIG=null;
 const L={names:true,lines:true};
 $('#layers').innerHTML=[['names','Star names'],['lines','Constellations']].map(l=>`<button class="chip on" data-l="${l[0]}" aria-pressed="true">${l[1]}</button>`).join('');
 $('#layers').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const k=c.dataset.l;L[k]=!L[k];c.classList.toggle('on',L[k]);c.setAttribute('aria-pressed',L[k]);dirty=true};
@@ -1336,10 +1346,10 @@ function sizeAll(){
   dpr=window.devicePixelRatio||1;
   for(const el of [cv,$('#map'),$('#arm')]){const w=Math.round(el.clientWidth*dpr),h=Math.round(el.clientHeight*dpr);if(w&&(el.width!==w||el.height!==h)){el.width=w;el.height=h}}
   if(base.width!==cv.width||base.height!==cv.height){base.width=cv.width;base.height=cv.height}
-  W=cv.clientWidth;H=cv.clientHeight;R0=W/2-32;dirty=true;armSig='';
+  W=cv.clientWidth;H=cv.clientHeight;R0=Math.min(W,H)/2-32;dirty=true;armSig='';
 }
 addEventListener('resize',()=>{sizeAll();if(TAB==='night')drawMap()});
-function proj(az,alt){const r=(90-alt)/90,a=az*D2R;return [W/2+V.px+V.z*R0*(-r*Math.sin(a)),H/2+V.py+V.z*R0*(-r*Math.cos(a))]}
+function proj(az,alt){const r=(90-alt)/90,a=az*D2R+V.rot;return [W/2+V.px+V.z*R0*(-r*Math.sin(a)),H/2+V.py+V.z*R0*(-r*Math.cos(a))]}
 function starCol(bv){return RED?'#ff7a6a':bv<0?'#c6d8ff':bv<0.3?'#e2ebff':bv<0.6?'#fff8ee':bv<1?'#ffe8c2':'#ffcfa0'}
 const FAMOUS_CON=new Set(['UMa','UMi','Ori','Cas','Cyg','Lyr','Aql','Sco','Leo','Tau','Gem','CMa','Cru','Peg']);
 const FAMOUS_STAR=new Set(['Sirius','Vega','Arcturus','Capella','Rigel','Betelgeuse','Aldebaran','Altair','Deneb','Polaris','Antares','Spica','Regulus','Procyon','Pollux','Fomalhaut','Canopus']);
@@ -1383,9 +1393,9 @@ const PUFF={};function puff(rgb){if(PUFF[rgb])return PUFF[rgb];const e=document.
   g.addColorStop(0,`rgba(${rgb},1)`);g.addColorStop(.35,`rgba(${rgb},.55)`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.fillRect(0,0,64,64);return PUFF[rgb]=e}
 const GL=document.createElement('canvas'),gx=GL.getContext('2d');GL.width=GL.height=150;
 function drawGlow(c,hz,sun){             // painted small and stretched: soft clouds don't need sharp pixels, and it's about 20 times less work
-  const f=GL.width/W,k=R0*V.z/90*1.5*f,n=GL.width,im=puff(RED?'150,30,20':'150,174,236');gx.globalAlpha=1;gx.clearRect(0,0,n,n);
+  const f=GL.width/W,k=R0*V.z/90*1.5*f,n=GL.width,m=Math.round(n*H/W);if(GL.height!==m)GL.height=m;const im=puff(RED?'150,30,20':'150,174,236');gx.globalAlpha=1;gx.clearRect(0,0,n,m);
   for(const [ra,dec,r,a] of MW){const h=hz(ra,dec);if(h.alt<-6)continue;const xy=proj(h.az,h.alt),x=xy[0]*f,y=xy[1]*f,q=r*k;
-    if(x<-q||y<-q||x>n+q||y>n+q)continue;gx.globalAlpha=a*.42;gx.drawImage(im,x-q,y-q,2*q,2*q)}
+    if(x<-q||y<-q||x>n+q||y>m+q)continue;gx.globalAlpha=a*.42;gx.drawImage(im,x-q,y-q,2*q,2*q)}
   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.globalAlpha=RED?.27:.34;c.drawImage(GL,0,0,W,H);
   if(sun.alt>-9){const xy=proj(sun.az,Math.max(sun.alt,-2)),q=R0*(.75+.25*V.z);c.globalAlpha=RED?.22:clamp((sun.alt+9)/16,0,1)*.42;c.drawImage(puff(RED?'190,50,30':'255,186,92'),xy[0]-q,xy[1]-q,2*q,2*q)}
   c.globalAlpha=1;
@@ -1465,9 +1475,9 @@ function drawBase(){
   c.restore();
   c.strokeStyle=hexA(PAL.ink,.3);c.lineWidth=1.2;c.beginPath();c.arc(ox,oy,RR,0,7);c.stroke();
   c.strokeStyle=hexA(PAL.ink,.22);c.lineWidth=1;c.beginPath();
-  for(let a=0;a<360;a+=10){const k=a*D2R,r1=RR+3,r2=RR+(a%90===0?10:a%30===0?7:4);c.moveTo(ox-r1*Math.sin(k),oy-r1*Math.cos(k));c.lineTo(ox-r2*Math.sin(k),oy-r2*Math.cos(k))}c.stroke();
+  for(let a=0;a<360;a+=10){const k=a*D2R+V.rot,r1=RR+3,r2=RR+(a%90===0?10:a%30===0?7:4);c.moveTo(ox-r1*Math.sin(k),oy-r1*Math.cos(k));c.lineTo(ox-r2*Math.sin(k),oy-r2*Math.cos(k))}c.stroke();
   c.textAlign='center';c.textBaseline='middle';c.font=`700 17px ${FB}`;
-  for(const [lb,a] of [['N',0],['E',90],['S',180],['W',270]]){const k=a*D2R,rr=RR+19,x=ox-rr*Math.sin(k),y=oy-rr*Math.cos(k);if(y>4&&y<H-4&&x>4&&x<W-4){c.fillStyle=lb==='N'?PAL.north:PAL.ink;c.fillText(lb,x,y)}}
+  for(const [lb,a] of [['N',0],['E',90],['S',180],['W',270]]){const k=a*D2R+V.rot,rr=RR+19,x=ox-rr*Math.sin(k),y=oy-rr*Math.cos(k);if(y>4&&y<H-4&&x>4&&x<W-4){c.fillStyle=lb==='N'?PAL.north:PAL.ink;c.fillText(lb,x,y)}}
   c.textAlign='left';c.textBaseline='alphabetic';
 }
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -1501,29 +1511,55 @@ function drawOverlay(now){
   if(issAt){c.font=`700 14px ${FB}`;const lab='Space Station',w=c.measureText(lab).width,x=issAt[0]+26+w<W?issAt[0]+20:issAt[0]-20-w,y=clamp(issAt[1]+5,20,H-10);tag({x:x-7,y:y-16,w:w+14,h:23},hexA(PAL.ink,.3));c.fillStyle=PAL.ink;c.fillText(lab,x,y)}
   if(nm){tag(nm.b,hexA(PAL.red,.75));c.font=`700 15px ${FB}`;c.fillStyle=PAL.ink;c.fillText(nm.lab,nm.x,nm.y)}
 }
-/* Touch. With the whole sky showing, one finger scrolls the page straight through the map, a tap picks, and two fingers zoom.
-   Zoomed in, one finger looks around, and at the edge of the sky the page scrolls on. */
-const PT=new Map();let G=null;
+/* One finger on a picture (the star map, the pointer): whose is it, the picture's or the page's?
+   A quick swipe up or down scrolls the page. Starting sideways, or resting or moving slowly first, takes hold of the picture,
+   and from then on every direction belongs to it until the finger lifts. all() true: always the picture (zoomed in, full screen). */
+function hold(el,all){
+  const q={mine:true};let t=null,tm=0;
+  el.addEventListener('touchstart',e=>{clearTimeout(tm);const f=e.touches[0];q.mine=all()||e.touches.length>1;t={x:f.clientX,y:f.clientY,done:q.mine};
+    if(e.touches.length>1&&e.cancelable)e.preventDefault();if(!t.done)tm=setTimeout(()=>{if(t&&!t.done)t.done=q.mine=true},200)},{passive:false});
+  el.addEventListener('touchmove',e=>{if(!t)return;if(e.touches.length>1)t.done=q.mine=true;
+    if(!t.done){const dx=Math.abs(e.touches[0].clientX-t.x),dy=Math.abs(e.touches[0].clientY-t.y),d=Math.hypot(dx,dy);if(d<4)return;t.done=true;q.mine=dx>dy*.6;clearTimeout(tm)}
+    if(q.mine&&e.cancelable)e.preventDefault()},{passive:false});
+  for(const ev of ['touchend','touchcancel'])el.addEventListener(ev,e=>{if(!e.touches.length){clearTimeout(tm);t=null}});
+  el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')q.mine=true},true);
+  el.addEventListener('gesturestart',e=>e.preventDefault());
+  return q;
+}
+/* The star map: drag turns it while the whole sky shows and looks around when zoomed in, a tap picks, two fingers zoom. */
+const PT=new Map(),own=hold(cv,()=>!!BIG||V.z>1.02);let G=null;
 const two=()=>[...PT.values()].slice(0,2),pinchD=()=>{const a=two();return a.length<2?0:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)},pinchM=()=>{const a=two();return a.length<2?null:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}};
 cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(x){}PT.set(e.pointerId,{x:e.clientX,y:e.clientY});G={t:Date.now(),x:e.clientX,y:e.clientY,moved:PT.size>1,d0:pinchD(),z0:V.z,m:pinchM()}});
 cv.addEventListener('pointermove',e=>{
   const p=PT.get(e.pointerId);if(!p||!G)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(PT.size>=2){const m=pinchM(),b=cv.getBoundingClientRect();G.moved=true;if(G.m){V.px+=m.x-G.m.x;V.py+=m.y-G.m.y}G.m=m;if(G.d0>0)setZoom(G.z0*pinchD()/G.d0,m.x-b.left-W/2,m.y-b.top-H/2);return}
   if(!G.moved&&Math.hypot(e.clientX-G.x,e.clientY-G.y)<=8)return;
-  G.moved=true;if(V.z<=1.02)return;
-  const y0=V.py;V.px+=dx;V.py+=dy;clampPan();dirty=true;
-  const rest=dy-(V.py-y0);if(Math.abs(rest)>.5&&Math.abs(dy)>Math.abs(dx))window.scrollBy({top:-rest,behavior:'instant'});
+  G.moved=true;if(!own.mine)return;
+  if(V.z<=1.02){const b=cv.getBoundingClientRect(),x=e.clientX-b.left-W/2,y=e.clientY-b.top-H/2;if(Math.hypot(x,y)<24)return;
+    let da=Math.atan2(y,x)-Math.atan2(y-dy,x-dx);da=Math.atan2(Math.sin(da),Math.cos(da));V.rot=Math.atan2(Math.sin(V.rot-da),Math.cos(V.rot-da));dirty=true;zoomBar();return}
+  V.px+=dx;V.py+=dy;clampPan();dirty=true;
 });
 function endPtr(e){const wasTap=G&&!G.moved&&PT.size===1&&Date.now()-G.t<700;PT.delete(e.pointerId);if(wasTap){const b=cv.getBoundingClientRect();onTap(e.clientX-b.left,e.clientY-b.top)}if(PT.size===0)G=null;else if(G){G.d0=pinchD();G.z0=V.z;G.m=pinchM()}}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',e=>{PT.delete(e.pointerId);if(!PT.size)G=null});
-for(const ev of ['touchstart','touchmove'])cv.addEventListener(ev,e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});   // two fingers belong to the map, never to the page
-cv.addEventListener('gesturestart',e=>e.preventDefault());
-function clampPan(){const m=(V.z-1)*R0;V.px=clamp(V.px,-m,m);V.py=clamp(V.py,-m,m);if(V.z<=1.02){V.px=0;V.py=0}}
+function clampPan(){const f=x=>Math.max(0,V.z*R0-(x/2-32)),mx=f(W),my=f(H);V.px=clamp(V.px,-mx,mx);V.py=clamp(V.py,-my,my);if(V.z<=1.02){V.px=0;V.py=0}}
 function setZoom(z,mx=0,my=0){const old=V.z;V.z=clamp(z,1,6);const f=V.z/old;V.px=mx-(mx-V.px)*f;V.py=my-(my-V.py)*f;clampPan();dirty=true;
-  const tt=TIERTXT[tier()],zoomed=V.z>1.02;cv.style.touchAction=zoomed?'none':'pan-y';put($('#dz'),`<b>${tt[0]}</b>${zoomed?'Drag to look around':tt[1]}`,true);$('#zout').disabled=!zoomed;$('#zin').disabled=V.z>5.99}
+zoomBar()}
+function zoomBar(){const tt=TIERTXT[tier()],zoomed=V.z>1.02,turned=Math.abs(V.rot)>.02;cv.style.touchAction=zoomed||BIG?'none':'pan-y';
+  put($('#dz'),`<b>${tt[0]}</b>${zoomed?'Drag to look around':turned?'Tap − to put north on top':tt[1]}`,true);$('#zout').disabled=!zoomed&&!turned;$('#zin').disabled=V.z>5.99}
 /* the + button zooms in on what the arm points at, when it's on the map */
 $('#zin').onclick=()=>{const r=resolve(TG,simNow());if(r.alt<0)return setZoom(V.z*1.6);const q=proj(r.az,r.alt),x=q[0]-W/2,y=q[1]-H/2,on=Math.abs(x)<W/2&&Math.abs(y)<H/2;setZoom(V.z*1.6,on?x:0,on?y:0)};
-$('#zout').onclick=()=>setZoom(V.z/1.6);
+$('#zout').onclick=()=>{if(V.z<=1.02){V.rot=0;dirty=true;zoomBar()}else setZoom(V.z/1.6)};
+/* Full screen for either picture. The phone's Back button closes it too. */
+let bigWas=null;
+function openBig(el){if(BIG)return;bigWas={z:V.z,px:V.px,py:V.py};BIG=el;el.classList.add('full');document.body.classList.add('big',el.id);
+  sizeAll();if(el.id==='domeW'){V.px=V.py=0;setZoom(Math.max(V.z,(H/2-32)/R0*1.25));const r=resolve(TG,simNow());if(r.alt>=0){const q=proj(r.az,r.alt);V.px=W/2-q[0];V.py=H/2-q[1];clampPan()}}
+  else{armZ=1.2;armC.style.touchAction='none'}
+  el.querySelector('.fs').setAttribute('aria-label','Close full screen');history.pushState({big:1},'')}
+function closeBig(){if(!BIG)return;const el=BIG;BIG=null;el.classList.remove('full');document.body.classList.remove('big',el.id);el.querySelector('.fs').setAttribute('aria-label','Full screen');
+  armZ=1;armC.style.touchAction='pan-y';sizeAll();V.z=bigWas.z;V.px=bigWas.px;V.py=bigWas.py;clampPan();zoomBar()}
+addEventListener('popstate',closeBig);
+for(const b of $$('.fs'))b.onclick=()=>BIG?history.back():openBig(b.parentElement);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&BIG)history.back()});
 function segDist(px,py,s){const dx=s.x2-s.x1,dy=s.y2-s.y1,l=dx*dx+dy*dy,u=l?clamp(((px-s.x1)*dx+(py-s.y1)*dy)/l,0,1):0;return Math.hypot(px-(s.x1+u*dx),py-(s.y1+u*dy))}
 function onTap(x,y){
   let best=null,bs=1e9;for(const h of HIT){const d=Math.hypot(h.x-x,h.y-y);if(d<=h.r){const s=d-h.pri*8;if(s<bs){bs=s;best=h}}}
@@ -1531,7 +1567,7 @@ function onTap(x,y){
   let bc=-1,bd=18;for(const s of CONSEG){const d=segDist(x,y,s);if(d<bd){bd=d;bc=s.i}}
   if(bc>=0){setTarget(mk(D_CON[bc].id));renderQuick();return}
   const px=(x-W/2-V.px)/(V.z*R0),py=(y-H/2-V.py)/(V.z*R0),r=Math.hypot(px,py);if(r>1)return;
-  setTarget({kind:'free',name:'This spot',sub:'A patch of sky you tapped',az:norm(Math.atan2(-px,-py)*R2D),alt:90-r*90});renderQuick();
+  setTarget({kind:'free',name:'This spot',sub:'A patch of sky you tapped',az:norm((Math.atan2(-px,-py)-V.rot)*R2D),alt:90-r*90});renderQuick();
 }
 /* time travel */
 function setOff(min){OFF=min*60000;$('#sim').value=clamp(min,-720,720);nrCache=null;dirty=true;refresh(true)}
@@ -1615,11 +1651,14 @@ function renderPlanets(){
 $('#planets').onclick=e=>{const b=e.target.closest('[data-pt]');if(b)showOnSky(mk(b.dataset.pt))};
 
 /* ---------- pointer tab ---------- */
-const SV={pan:90,tilt:90};let lastF=performance.now(),yaw=Math.PI+0.55,pitch=0.42,dragA=null;
+const SV={pan:90,tilt:90};let lastF=performance.now(),yaw=Math.PI+0.55,pitch=0.42;
 const armC=$('#arm');
-armC.addEventListener('pointerdown',e=>{armC.setPointerCapture(e.pointerId);dragA={x:e.clientX,y:e.clientY}});
-armC.addEventListener('pointermove',e=>{if(!dragA)return;yaw-=(e.clientX-dragA.x)*0.01;pitch=clamp(pitch+(e.clientY-dragA.y)*0.008,0.05,1.3);dragA={x:e.clientX,y:e.clientY}});
-armC.addEventListener('pointerup',()=>dragA=null);armC.addEventListener('pointercancel',()=>dragA=null);
+let armZ=1;const AP=new Map(),armOwn=hold(armC,()=>!!BIG);let armD=0;
+armC.addEventListener('pointerdown',e=>{try{armC.setPointerCapture(e.pointerId)}catch(x){}AP.set(e.pointerId,{x:e.clientX,y:e.clientY});armD=0});
+armC.addEventListener('pointermove',e=>{const p=AP.get(e.pointerId);if(!p||!armOwn.mine)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(AP.size>1){const [a,b]=[...AP.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(armD)armZ=clamp(armZ*d/armD,.9,3);armD=d;return}
+  yaw-=dx*0.01;pitch=clamp(pitch+dy*0.008,0.05,1.3)});
+for(const ev of ['pointerup','pointercancel'])armC.addEventListener(ev,e=>{AP.delete(e.pointerId);armD=0});
 function stepServos(dt){
   if(DEV)return;
   const ef=effective(ptrNow()),r=armAim(ef.tg,ptrNow()),want=servoFor(r.az,r.alt),mx=(S.armSpeed||90)*dt;
@@ -1645,7 +1684,7 @@ function drawArm(){
   // A model of the real pointer: cherry box (screen and button on the south face, north light at the back),
   // white light ring, black turntable, tilt motor in its black holder, round hub and the brass rod.
   const w=armC.clientWidth,h=armC.clientHeight;if(!w)return null;const c=armC.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
-  const s=Math.min(w,h*1.1)/11,cx0=w/2,cy0=h*0.80,cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const s=Math.min(w,h*1.1)/11*armZ,cx0=w/2,cy0=h*(BIG?0.62:0.80),cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const P=(x,y,z)=>{const x1=-x*cyw+z*syw,z1=x*syw+z*cyw,y1=y*cp-z1*sp;return [cx0+s*x1,cy0-s*y1]};
   const Pv=v=>P(v[0],v[1],v[2]),cam=[syw*cp,sp,cyw*cp],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const add=(...vs)=>vs.reduce((a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]),mul=(v,k)=>[v[0]*k,v[1]*k,v[2]*k],depth=v=>dot(v,cam);
@@ -1715,7 +1754,7 @@ function drawRing(lc){
 let lastPtrKv=0,BTN=null,armSig='';
 function renderPointer(){
   // redraw only when something in the picture changed (the arm, the lights, the angle you turned it to)
-  const lc=ledColors(ptrNow()),sig=[SV.pan.toFixed(1),SV.tilt.toFixed(1),yaw.toFixed(3),pitch.toFixed(3),RED,armC.width,lc.leds.join()].join('|');
+  const lc=ledColors(ptrNow()),sig=[SV.pan.toFixed(1),SV.tilt.toFixed(1),yaw.toFixed(3),pitch.toFixed(3),armZ.toFixed(3),RED,armC.width,armC.height,lc.leds.join()].join('|');
   if(sig!==armSig){if(!drawArm())return;drawRing(lc);armSig=sig}
   if(performance.now()-lastPtrKv<300)return;lastPtrKv=performance.now();
   const a=anglesFor(SV.pan,SV.tilt),mv=slewing();
@@ -1766,7 +1805,7 @@ const TOUR=[
  [265,35,'Facing west, the end of the bottom motor’s swing.'],
  [0,35,'To face north, the arm tips back over the top instead of spinning around. Same two motors, the other half of the sky.'],
  [0,90,'Straight up. Between these moves it can reach any spot above the horizon.']];
-const NOTE='Drag the picture sideways to turn it.';
+const NOTE='Drag to turn it, pinch to zoom.';
 function capSet(html){const n=$('#armNote');n.innerHTML=html;n.className=html===NOTE?'small':'tourcap'}
 function stopTour(){if(tourT){clearTimeout(tourT);tourT=null;$('#tourBtn').textContent='Show me how it works';capSet(NOTE)}}
 function tourStep(i){

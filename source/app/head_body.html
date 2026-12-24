@@ -183,6 +183,16 @@ label.cb input[type=checkbox]:checked::after{transform:translateX(24px)}
 .count{font:400 34px/1.1 var(--f-disp);letter-spacing:.02em;margin:6px 0}
 .wide{display:block;width:100%;max-width:100%;aspect-ratio:2;border-radius:22px;border:1px solid var(--line2);background:radial-gradient(circle at 50% 50%,#0a1226,var(--sky));margin-top:12px}
 .arm{display:block;width:100%;max-width:100%;aspect-ratio:1.1;border-radius:26px;border:1px solid var(--line2);background:radial-gradient(circle at 50% 35%,#0a1226,var(--sky) 75%);touch-action:pan-y}
+.armwrap{position:relative}
+.fs{position:absolute;right:8px;bottom:8px;width:48px;height:48px;min-height:0;padding:0;border-radius:24px;display:grid;place-items:center;background:var(--solid)}
+.fs svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.fs .x,.full .fs .o{display:none}.full .fs .x{display:block}
+.full{position:fixed;inset:0;z-index:20;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--bg)}
+.full .dome,.full .arm{height:100%;aspect-ratio:auto;border:0;border-radius:0}
+.full .fs{top:calc(12px + env(safe-area-inset-top,0px));right:14px;bottom:auto;width:56px;height:56px;border-radius:28px}
+body.big{overflow:hidden}body.big .toast{z-index:22}
+body.domeW .zoom{position:fixed;z-index:21;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:480px;margin:0 auto;padding:8px;border-radius:36px;background:var(--solid);border:1px solid var(--line2)}
+.arm{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dome{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ring{display:block;width:150px;height:150px;flex:none}
 .ledrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .legend{display:grid;gap:8px;margin-top:14px;font-size:15px;color:var(--ink2)}
@@ -315,7 +325,7 @@ input,textarea{caret-color:var(--red2)}
   </div>
   <div class="quick" id="quick"></div>
   <details class="tgtc" id="tgtCard"><summary class="strip" id="tgt"></summary><div class="tabout" id="tgtAbout"></div></details>
-  <div class="domewrap"><canvas class="domebase" id="domeBase" aria-hidden="true"></canvas><canvas class="dome" id="dome" aria-label="Map of the sky above you. Tap anything to point at it."></canvas></div>
+  <div class="domewrap" id="domeW"><canvas class="domebase" id="domeBase" aria-hidden="true"></canvas><canvas class="dome" id="dome" aria-label="Map of the sky above you. Tap anything to point at it."></canvas><button class="fs" type="button" aria-label="Full screen"><svg class="o" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <div class="zoom"><button id="zout" aria-label="Zoom out">&minus;</button><div id="dz"></div><button id="zin" aria-label="Zoom in">+</button></div>
   <div class="toggles" id="layers"></div>
   <div class="card">
@@ -346,8 +356,8 @@ input,textarea{caret-color:var(--red2)}
 <section class="tab" id="t-ptr">
   <div class="hero" id="ptrHero"></div>
   <div class="quick" id="quick2" aria-label="Choose what the arm points at"></div>
-  <canvas class="arm" id="arm" aria-label="Picture of the pointer and where its arm is aimed"></canvas>
-  <div class="small" id="armNote" style="margin:8px 0" aria-live="polite">Drag the picture sideways to turn it.</div>
+  <div class="armwrap" id="armW"><canvas class="arm" id="arm" aria-label="Picture of the pointer and where its arm is aimed"></canvas><button class="fs" type="button" aria-label="Full screen"><svg class="o" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="small" id="armNote" style="margin:8px 0" aria-live="polite">Drag to turn it, pinch to zoom.</div>
   <div class="card">
     <div class="ledrow">
       <canvas class="ring" id="ring" width="300" height="300" aria-label="The light ring"></canvas>
